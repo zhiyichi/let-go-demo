@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>售后工单自助查询 - let's 购</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei","Heiti SC",Arial,sans-serif;background:#fff;color:#000;font-size:13px;line-height:1.6}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+a{color:inherit;text-decoration:none}
+.hidden{display:none!important}
+.page-head{max-width:640px;margin:0 auto;padding:12px;border-bottom:1px solid #000;display:flex;align-items:center;gap:10px;font-weight:700}
+.page-head a{font-weight:400;font-size:12px}
+.page-head a:hover{text-decoration:underline}
+.query-panel{max-width:640px;margin:0 auto;padding:22px 12px 40px}
+.query-panel h2{font-size:15px;border-left:4px solid #000;padding-left:8px;margin-bottom:10px}
+.query-tip{font-size:11px;color:#666;margin-bottom:12px}
+.query-row{display:flex;margin-bottom:10px}
+.query-row input{flex:1;border:1px solid #000;border-right:none;padding:9px 10px;background:#fff;color:#000;font-family:"Courier New",monospace;font-size:13px;min-width:0}
+.query-row button{background:#000;color:#fff;border:none;padding:9px 20px;font-weight:700}
+.json-out{background:#fff;border:1px solid #000;padding:10px;font-family:"Courier New",monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px;color:#000;min-height:60px}
+.json-out.placeholder{color:#999}
+.result-tools{margin-top:10px;text-align:right;min-height:32px}
+.btn-plain{border:1px solid #000;background:#fff;color:#000;padding:7px 14px;font-size:12px}
+.btn-plain:hover{background:#000;color:#fff}
+.internal-hint{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ccc;padding:8px 0;text-align:center;font-size:10px;color:#999;cursor:pointer;letter-spacing:2px;z-index:50}
+.internal-hint:hover{color:#333;text-decoration:underline}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:12px}
+.modal{background:#fff;border:1px solid #000;width:min(460px,100%);padding:14px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:8px;margin-bottom:10px}
+.modal-title{font-size:14px;font-weight:700}
+.modal-close{background:none;border:none;font-size:18px;line-height:1;padding:2px 6px}
+.verify-round{font-size:11px;color:#666;margin-bottom:6px}
+.verify-text{font-size:13px;line-height:1.6;margin-bottom:10px}
+.tile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{height:92px;border:1px solid #d9d9d9;background:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;padding:0}
+.tile.selected{outline:3px solid #000;outline-offset:-3px;background:#f0f0f0}
+.mini-box{width:64px;height:48px;background:linear-gradient(135deg,#cbb28c,#b59a72);position:relative;border:1px solid #8f774f}
+.mini-box::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:10px;background:rgba(235,228,212,.9);transform:translateX(-50%)}
+.stain{position:absolute;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7a2417,#4d150c 70%);opacity:.85;top:5px;right:5px}
+.stain.s2{width:13px;height:13px;top:auto;bottom:4px;left:7px}
+.verify-error{font-size:11px;height:18px;margin-top:8px}
+.verify-actions{display:flex;gap:8px;margin-top:8px}
+.verify-actions button{flex:1;padding:9px 0;border:1px solid #000;background:#fff;color:#000;font-size:13px}
+.verify-actions .primary{background:#000;color:#fff}
+.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+.dos-page{min-height:100vh;background:#000;color:#cfcfcf;font-family:"Courier New",monospace;padding:22px;font-size:13px;line-height:1.5;display:flex;flex-direction:column}
+.dos-title{text-align:center;margin-bottom:16px;color:#fff;font-size:16px;font-weight:700}
+.dos-log{white-space:pre-wrap;flex:1;min-height:320px}
+.dos-actions{margin-top:16px}
+.dos-btn{background:#000;color:#fff;border:1px solid #fff;font-family:"Courier New",monospace;padding:9px 18px;font-size:13px}
+.dos-btn:hover{background:#fff;color:#000}
+.dos-btn:disabled{opacity:.5;cursor:default}
+.dos-status{display:flex;justify-content:space-between;border-top:1px solid #333;margin-top:16px;padding-top:8px;font-size:11px;color:#777}
+.cursor{display:inline-block;width:8px;height:14px;background:#cfcfcf;animation:blink 1s steps(1) infinite;vertical-align:middle}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- 竖屏移动端自适应 ---------- */
+@media (max-width:640px){
+  html,body{overflow-x:hidden}
+  .page-head{padding:10px 12px;flex-wrap:wrap;gap:6px}
+  .query-panel{padding:18px 12px 64px}
+  .query-tip{font-size:10px}
+  .query-row input{font-size:12px}
+  .tile{height:76px;font-size:34px}
+  .mini-box{width:52px;height:40px}
+  .modal{width:calc(100% - 20px)}
+  .dos-page{padding:14px;font-size:12px}
+  .dos-title{font-size:14px}
+  .dos-log{min-height:260px}
+}
+@media (max-width:380px){
+  .tile{height:68px;font-size:30px}
+}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <a href="index.html">‹ 返回商城</a>
+  <span>|</span>
+  <span>售后工单自助查询</span>
+</div>
+
+<div class="query-panel" id="query-panel">
+  <h2>售后工单自助查询</h2>
+  <div class="query-tip">请输入您的售后工单号，例如 TKT-2024-0811</div>
+  <div class="query-row">
+    <input id="ticket-input" type="text" placeholder="请输入工单号，如 TKT-2024-0811" autocomplete="off" aria-label="工单号">
+    <button id="query-btn">查询</button>
+  </div>
+  <pre id="json-out" class="json-out placeholder">// 待查询</pre>
+  <div id="result-tools" class="result-tools"></div>
+</div>
+
+<div id="internal-hint" class="internal-hint hidden" role="button" tabindex="0">内部查询系统</div>
+
+<div id="verify-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="verify-title">
+  <div class="modal" id="verify-panel">
+    <div class="modal-head">
+      <div class="modal-title" id="verify-title">安全验证</div>
+      <button id="verify-close" class="modal-close" aria-label="关闭">×</button>
+    </div>
+    <div class="verify-round" id="verify-count">1 / 3</div>
+    <div class="verify-text" id="verify-text"></div>
+    <div class="tile-grid" id="tile-grid"></div>
+    <div class="verify-error" id="verify-error"></div>
+    <div class="verify-actions">
+      <button id="verify-reset">重新选择</button>
+      <button id="verify-confirm" class="primary">验证</button>
+    </div>
+  </div>
+</div>
+
+<div id="view-gateway" class="dos-page hidden">
+  <h1 class="dos-title">LET'S GOU INTERNAL QUERY SYSTEM v2.7</h1>
+  <div id="dos-log" class="dos-log"></div>
+  <div class="dos-actions">
+    <button id="enter-btn" class="dos-btn">确认进入内部系统</button>
+  </div>
+  <div class="dos-status"><span>SESSION: SID-7F3A-9C2B-0811</span><span>DOS 2.7</span></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var $ = function(sel){ return document.querySelector(sel); };
+var $$ = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+
+/* ---------- 工单查询 ---------- */
+var queryState = "idle";
+
+function runQuery(){
+  if(queryState === "loading") return;
+  var input = $("#ticket-input"), out = $("#json-out"), tools = $("#result-tools");
+  var v = input.value.trim();
+  if(!v){
+    out.classList.remove("placeholder");
+    out.textContent = JSON.stringify({code:400, message:"参数缺失：请输入工单号。"}, null, 2);
+    return;
+  }
+  queryState = "loading";
+  tools.innerHTML = "";
+  out.classList.remove("placeholder");
+  out.textContent = "// 正在连接售后工单系统 ...";
+  setTimeout(function(){
+    var data = {
+      code: 0,
+      message: "查询成功",
+      data: {
+        ticket_id: v,
+        status: "处理中",
+        category: "售后工单",
+        apply_time: "2024-08-11 09:32",
+        handler: "客服专员 #0417",
+        progress: ["已创建工单", "已联系买家", "仓库退回包裹签收", "等待质检复核"],
+        remark: "买家反馈外箱异常污渍，要求退款",
+        trace: "TRACE-7F3A-9C2B"
+      }
+    };
+    out.textContent = JSON.stringify(data, null, 2);
+    queryState = "result";
+    tools.innerHTML = '<button id="deep-btn" class="btn-plain">进一步调查工单详情</button>';
+    $("#deep-btn").addEventListener("click", deepInvestigate);
+  }, 500);
+}
+
+function deepInvestigate(){
+  if(queryState !== "result") return;
+  queryState = "loading";
+  var out = $("#json-out"), tools = $("#result-tools");
+  tools.innerHTML = "";
+  out.textContent = "// 正在请求内部调查记录 ...";
+  setTimeout(function(){
+    var denied = {
+      code: 403,
+      error: "PERMISSION_DENIED",
+      message: "当前账号权限不足，无法继续调查。",
+      detail: "该工单关联内部质检记录 INTERNAL://qc/TRACE-7F3A-9C2B，需要内部查询系统授权。",
+      suggestion: "请通过授权通道完成身份验证后重试。"
+    };
+    out.textContent = JSON.stringify(denied, null, 2);
+    queryState = "denied";
+    $("#internal-hint").classList.remove("hidden");
+  }, 600);
+}
+
+/* ---------- 人机验证 ---------- */
+var ROUNDS = [
+  {title:"第 1 轮", text:"请选择所有包含「包裹快递箱」的图块", mode:"emoji",
+   tiles:["📦","🥩","🍒","📦","🧊","🛒","📦","🧺","📦"], target:"📦"},
+  {title:"第 2 轮", text:"请选择所有包含「冷链运输车」的图块", mode:"emoji",
+   tiles:["🚚","🚗","🚚","🛻","🚕","🚚","🚌","🛵","🚚"], target:"🚚"},
+  {title:"第 3 轮", text:"请选择所有带有「暗红色污渍」的快递箱", mode:"box", stains:[0,3,5,7]}
+];
+
+var verifyRound = 0, verifyAttempts = 0;
+
+function openVerify(){
+  verifyRound = 0;
+  verifyAttempts = 0;
+  renderVerify();
+  $("#verify-modal").classList.remove("hidden");
+}
+
+function closeVerify(){
+  $("#verify-modal").classList.add("hidden");
+}
+
+function renderVerify(){
+  var r = ROUNDS[verifyRound];
+  $("#verify-count").textContent = (verifyRound + 1) + " / " + ROUNDS.length;
+  $("#verify-title").textContent = "安全验证 · " + r.title;
+  $("#verify-text").textContent = r.text;
+  $("#verify-error").textContent = "";
+  var html = "";
+  for(var i = 0; i < 9; i++){
+    if(r.mode === "emoji"){
+      html += '<button class="tile" data-i="' + i + '" aria-label="图块 ' + (i + 1) + '">' + r.tiles[i] + '</button>';
+    }else{
+      var stain = r.stains.indexOf(i) !== -1;
+      html += '<button class="tile" data-i="' + i + '" aria-label="快递箱图块 ' + (i + 1) + '"><span class="mini-box">' +
+        (stain ? '<span class="stain"></span><span class="stain s2"></span>' : "") +
+        '</span></button>';
+    }
+  }
+  $("#tile-grid").innerHTML = html;
+  $$("#tile-grid .tile").forEach(function(t){
+    t.addEventListener("click", function(){ t.classList.toggle("selected"); });
+  });
+}
+
+function confirmVerify(){
+  var r = ROUNDS[verifyRound];
+  var sel = $$("#tile-grid .tile.selected").map(function(t){ return parseInt(t.dataset.i, 10); });
+  var correct = [];
+  if(r.mode === "emoji"){
+    r.tiles.forEach(function(t, i){ if(t === r.target) correct.push(i); });
+  }else{
+    correct = r.stains.slice();
+  }
+  var ok = sel.length === correct.length && sel.every(function(i){ return correct.indexOf(i) !== -1; });
+  if(!ok){
+    verifyAttempts++;
+    $("#verify-error").textContent = "验证未通过，请重新选择（第 " + verifyAttempts + " 次尝试）";
+    var panel = $("#verify-panel");
+    panel.classList.remove("shake");
+    void panel.offsetWidth;
+    panel.classList.add("shake");
+    renderVerify();
+    return;
+  }
+  verifyRound++;
+  if(verifyRound >= ROUNDS.length){
+    closeVerify();
+    enterGateway();
+  }else{
+    renderVerify();
+  }
+}
+
+/* ---------- 内部系统入口 ---------- */
+var GATEWAY_LINES = [
+  "LET'S GOU 内部查询系统 · INTERNAL QUERY SYSTEM",
+  "------------------------------------------------",
+  "(C) 1997 LET'S GOU SUPPLY CHAIN MANAGEMENT CO., LTD.",
+  "",
+  "内存检测 ................ 640K OK",
+  "安全模块加载 ............ OK",
+  "会话令牌 ................ SID-7F3A-9C2B-0811",
+  "操作员身份 .............. VERIFIED [OPERATOR-0417]",
+  "加密通道 ................ ESTABLISHED",
+  "",
+  "身份验证通过，等待确认进入内部系统。"
+];
+
+function appendDosLine(text){
+  var div = document.createElement("div");
+  div.textContent = text;
+  $("#dos-log").appendChild(div);
+}
+
+function appendDosHTML(html){
+  var div = document.createElement("div");
+  div.innerHTML = html;
+  $("#dos-log").appendChild(div);
+}
+
+function enterGateway(){
+  $("#view-gateway").classList.remove("hidden");
+  document.title = "内部查询系统 - 授权入口";
+  $("#dos-log").innerHTML = "";
+  var btn = $("#enter-btn");
+  btn.disabled = false;
+  btn.textContent = "确认进入内部系统";
+  var i = 0;
+  var timer = setInterval(function(){
+    if(i < GATEWAY_LINES.length){
+      appendDosLine(GATEWAY_LINES[i]);
+      i++;
+    }else{
+      clearInterval(timer);
+    }
+  }, 75);
+}
+
+function confirmEnter(){
+  var btn = $("#enter-btn");
+  if(btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = "会话已建立";
+  var lines = [
+    "正在建立加密通道 ....... OK",
+    "正在装载内部数据模块 ... OK",
+    "权限校验 ............... PASSED",
+    "ACCESS GRANTED",
+    ""
+  ];
+  var i = 0;
+  var timer = setInterval(function(){
+    if(i < lines.length){
+      appendDosLine(lines[i]);
+      i++;
+    }else{
+      appendDosHTML('<span>C:\\LETSOU\\INTERNAL&gt; </span><span class="cursor"></span>');
+      clearInterval(timer);
+    }
+  }, 90);
+}
+
+$("#query-btn").addEventListener("click", runQuery);
+$("#ticket-input").addEventListener("keydown", function(e){
+  if(e.key === "Enter") runQuery();
+});
+$("#internal-hint").addEventListener("click", openVerify);
+$("#internal-hint").addEventListener("keydown", function(e){
+  if(e.key === "Enter" || e.key === " ") openVerify();
+});
+$("#verify-close").addEventListener("click", closeVerify);
+$("#verify-reset").addEventListener("click", renderVerify);
+$("#verify-confirm").addEventListener("click", confirmVerify);
+$("#verify-modal").addEventListener("click", function(e){
+  if(e.target === this) closeVerify();
+});
+$("#enter-btn").addEventListener("click", confirmEnter);
+
+})();
+</script>
+</body>
+</html>
