@@ -41,7 +41,7 @@ button,input,textarea{border-radius:6px}
 .cart-entry{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 10px;border:1px solid #e2ded8;background:#fff;color:#333;font-size:11px;position:relative;border-radius:10px}
 .cart-entry .cart-icon{font-size:20px;line-height:1}
 .cart-badge{position:absolute;top:-6px;right:-6px;background:#a93e30;color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px}
-.cat-strip{max-width:1280px;margin:8px auto 0;display:flex;background:#fff;border:1px solid #e2ded8;flex-wrap:wrap;border-radius:12px;overflow:hidden}
+.cat-strip{max-width:1280px;margin:8px auto 0;display:flex;background:#fff;border:1px solid #e2ded8;flex-wrap:wrap;border-radius:12px;overflow:hidden;overscroll-behavior-inline:contain}
 .cat-strip button{flex:1;text-align:center;padding:10px 2px;border:none;border-right:1px solid #e2ded8;background:#fff;font-size:12px;color:#333;white-space:nowrap;border-radius:0}
 .cat-strip button:last-child{border-right:none}
 .cat-strip button.active{background:#a93e30;color:#fff;font-weight:700}
@@ -88,8 +88,6 @@ button,input,textarea{border-radius:6px}
 .product-img .tag{position:absolute;left:0;top:0;background:#a93e30;color:#fff;font-size:10px;padding:2px 7px;z-index:2}
 .product-img .tag.gray{background:#7a7268}
 .product-img .discount{position:absolute;left:0;top:24px;background:rgba(169,62,48,.9);color:#fff;font-size:10px;padding:2px 7px;z-index:2}
-.card-del{position:absolute;right:6px;top:6px;width:22px;height:22px;border:none;background:rgba(255,255,255,.92);color:#a93e30;font-size:14px;line-height:1;border-radius:50%;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.card-del:hover{background:#a93e30;color:#fff}
 .product-name{padding:6px 8px 2px;font-size:12px;line-height:1.4;color:#262626;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
 .product-price{padding:3px 8px;display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
 .price-now{font-size:24px;font-weight:800;color:#d43c33;line-height:1}
@@ -425,6 +423,9 @@ button,input,textarea{border-radius:6px}
   .detail-btns .btn-buy,.detail-btns .btn-cart{flex:1;padding:10px 8px;font-size:13px}
   .svc-grid{grid-template-columns:repeat(2,1fr);gap:4px}
   .chat-window{margin:10px 8px}
+  .chat-head{flex-wrap:wrap}
+  .chat-actions{flex-wrap:wrap}
+  .chat-act{padding:5px 10px}
   .chat-body{height:300px}
   .chat-bubble{max-width:78%}
   .chat-quick{gap:6px;padding:8px}
@@ -1129,7 +1130,7 @@ function parseSales(s){
 
 function cardHTML(p){
   return '<div class="product-card" data-id="' + p.id + '">' +
-    '<div class="product-img"><img src="' + IMGS[p.id] + '" alt="' + p.name + '" loading="lazy"><span class="tag' + (p.cat === "fresh" ? "" : " gray") + '">' + p.tag + '</span><button class="card-del" data-del="' + p.id + '" aria-label="删除商品">×</button><span class="discount">' + Math.round(p.promo / p.orig * 10) + '折</span></div>' +
+    '<div class="product-img"><img src="' + IMGS[p.id] + '" alt="' + p.name + '" loading="lazy"><span class="tag' + (p.cat === "fresh" ? "" : " gray") + '">' + p.tag + '</span><span class="discount">' + Math.round(p.promo / p.orig * 10) + '折</span></div>' +
     '<div class="product-name">' + p.name + '</div>' +
     '<div class="product-price"><span class="price-now"><span class="yuan">￥</span>' + p.promo + '</span><span class="price-old">' + yuan(p.orig) + '</span></div>' +
     '<div class="product-meta"><span>已售' + p.sales + '件</span><span>好评率' + p.rating + '</span></div>' +
@@ -1688,8 +1689,6 @@ function init(){
   applyAuthUI();
 
   document.addEventListener("click", function(e){
-    var del = e.target.closest(".card-del");
-    if(del){ e.stopPropagation(); deleteProduct(del.dataset.del); return; }
     var add = e.target.closest(".btn-add-cart");
     if(add){ e.stopPropagation(); addToCart(add.dataset.id); return; }
     var hot = e.target.closest(".hot-item");
